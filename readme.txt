@@ -2,8 +2,8 @@
 Tags: altcha, captcha, recaptcha, hcaptcha, spam, anti-spam, anti-bot
 Author: Altcha.org
 Author URI: https://altcha.org
-Version: 3.6.0
-Stable tag: 3.6.0
+Version: 3.7.0
+Stable tag: 3.7.0
 Requires at least: 5.0
 Requires PHP: 8.1
 Tested up to: 7.0
@@ -47,6 +47,12 @@ Download and install the plugin manually:
 4. Review the settings
 
 == Changelog ==
+
+= 3.7.0 =
+* Fix: The `*` wildcard in Actions also matched requests without an action, so every POST request was intercepted and path exclusions in Paths had no effect
+* Fix: Rate limits keyed by user ID used the device fingerprint instead of the user ID
+* Fix: Paths help text incorrectly said to omit the `/wp-json` prefix; REST API paths must include it (e.g. `/wp-json/wc/store/v1/*`)
+* ALTCHA Widget updated to 3.7.0
 
 = 3.6.0 =
 * Security: HTML Forms integration expanded any registered shortcode in the rendered form, including visitor-supplied `{{url_params.*}}` values, allowing unauthenticated shortcode execution; only `[altcha]` in the admin-authored form template is now expanded
