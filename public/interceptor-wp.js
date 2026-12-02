@@ -245,9 +245,12 @@
         name = parts[0];
         rx = createRegExp(parts[1]);
       } else if (cleanPattern === "*") {
-        matched = String(
+        value = String(
           request.body?.[name] || request.url.searchParams.get(name) || ""
         );
+        if (value) {
+          matched = value;
+        }
         continue;
       } else {
         rx = createRegExp(cleanPattern);
@@ -256,7 +259,7 @@
         request.body?.[name] || request.url.searchParams.get(name) || ""
       );
       if (rx) {
-        if ((name === defaultActionName || !!value) && rx.test(value)) {
+        if (value && rx.test(value)) {
           if (isNegation) {
             return false;
           }

@@ -479,7 +479,7 @@ function altcha_interceptor_detect_action(array $patterns, string $default_actio
     $regex = "/^" . str_replace("\*", ".*", preg_quote($cleanPattern, "/")) . "$/i";
     $value = altcha_interceptor_get_field_value($name);
 
-    if (($name === $default_action_name || !empty($value)) && preg_match($regex, $value)) {
+    if ($value !== "" && preg_match($regex, $value)) {
       if ($isNegation) {
         return false;
       }
