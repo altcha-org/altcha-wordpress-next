@@ -52,7 +52,7 @@ Download and install the plugin manually:
 * Fix: The `*` wildcard in Actions also matched requests without an action, so every POST request was intercepted and path exclusions in Paths had no effect
 * Fix: Rate limits keyed by user ID used the device fingerprint instead of the user ID
 * Fix: Paths help text incorrectly said to omit the `/wp-json` prefix; REST API paths must include it (e.g. `/wp-json/wc/store/v1/*`)
-* ALTCHA Widget updated to 3.7.0
+* ALTCHA Widget updated to 3.8.0
 
 = 3.6.0 =
 * Security: HTML Forms integration expanded any registered shortcode in the rendered form, including visitor-supplied `{{url_params.*}}` values, allowing unauthenticated shortcode execution; only `[altcha]` in the admin-authored form template is now expanded
