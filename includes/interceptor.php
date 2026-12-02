@@ -396,7 +396,7 @@ function altcha_apply_rate_limits(string $path, string|null $action = null): boo
     $rt_value = $plugin->parse_rate_limit($rt["value"]);
     $key = null;
     if ($rt_value) {
-      if ($rt["key"] === "user_id" && $user_id) {
+      if ($rt["key"] === "userId" && $user_id) {
         $key = $user_id;
       } else if ($rt["key"] === "ip") {
         $key = $plugin->get_ip_address();
