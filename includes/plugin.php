@@ -1086,23 +1086,23 @@ class AltchaPlugin
     return false;
   }
 
+  /**
+   * Returns true when any pattern matches and no negated (`!`) pattern matches.
+   * A matching negation always wins, regardless of its position in the list.
+   */
   public function match_patterns(string $str, array $patterns): bool
   {
     $matched = false;
     foreach ($patterns as $pattern) {
       $isNegation = str_starts_with($pattern, '!');
       $cleanPattern = $isNegation ? substr($pattern, 1) : $pattern;
-      if ($cleanPattern === "*") {
-        $matched = true;
-      } else {
-        $regex = '/^' . str_replace('\*', '.*', preg_quote($cleanPattern, '/')) . '$/i';
-        if (preg_match($regex, $str)) {
-          if ($isNegation) {
-            return false;
-          }
-          return true;
-        }
+      if ($cleanPattern !== "*" && !preg_match('/^' . str_replace('\*', '.*', preg_quote($cleanPattern, '/')) . '$/i', $str)) {
+        continue;
       }
+      if ($isNegation) {
+        return false;
+      }
+      $matched = true;
     }
     return $matched;
   }

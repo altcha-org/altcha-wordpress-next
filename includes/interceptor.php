@@ -136,7 +136,13 @@ function altcha_interceptor()
   }
 
   $path_matched = $plugin->match_patterns($plugin->get_request_path(), $paths_list);
-  $action = altcha_interceptor_detect_action($actions_list);
+  // admin-ajax.php and admin-post.php dispatch the handler by `action`, so an excluded action there cannot be spoofed
+  $action = altcha_interceptor_detect_action($actions_list, in_array($script_name, array("admin-ajax.php", "admin-post.php"), true));
+
+  if ($action === null) {
+    // Bypass for excluded actions
+    return;
+  }
 
   ////////
   // MainWP plugin
@@ -460,10 +466,17 @@ function altcha_interceptor_get_field_value(string $name): string
   return "";
 }
 
-function altcha_interceptor_detect_action(array $patterns, string $default_action_name = "action")
+/**
+ * Matches the request against the Actions patterns.
+ * Returns the matched action value (or "name=" for `name=value` patterns), or false when nothing matches.
+ * A negated (`!`) pattern cancels positive matches on the same field only, regardless of order, so adding
+ * an excluded `action` to a request cannot cancel a match on another field.
+ * Returns null when the `action` field is excluded and $action_selects_handler is true.
+ */
+function altcha_interceptor_detect_action(array $patterns, bool $action_selects_handler = false, string $default_action_name = "action"): string|false|null
 {
-  $name    = "";
-  $matched = false;
+  $matches = array();
+  $excluded = array();
 
   foreach ($patterns as $pattern) {
     $name        = $default_action_name;
@@ -479,14 +492,26 @@ function altcha_interceptor_detect_action(array $patterns, string $default_actio
     $regex = "/^" . str_replace("\*", ".*", preg_quote($cleanPattern, "/")) . "$/i";
     $value = altcha_interceptor_get_field_value($name);
 
-    if ($value !== "" && preg_match($regex, $value)) {
-      if ($isNegation) {
-        return false;
-      }
-      $matched = $name === $default_action_name ? $value : $name . "=";
+    if ($value === "" || !preg_match($regex, $value)) {
+      continue;
+    }
+    if ($isNegation) {
+      $excluded[$name] = true;
+    } else {
+      $matches[$name] = $name === $default_action_name ? $value : $name . "=";
     }
   }
 
+  if ($action_selects_handler && isset($excluded[$default_action_name])) {
+    return null;
+  }
+
+  $matched = false;
+  foreach ($matches as $name => $match) {
+    if (!isset($excluded[$name])) {
+      $matched = $match;
+    }
+  }
   return $matched;
 }
 

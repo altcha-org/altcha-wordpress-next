@@ -232,60 +232,58 @@
     )}; SameSite=strict; ${props}`.trim();
   }
 
-  function matchActions(request, patterns) {
-    let matched = false;
-    let rx = null;
-    for (let pattern of patterns) {
+  // Returns the matched action (or "name=" for `name=value` patterns), or false when nothing matches.
+  // A negated (`!`) pattern cancels positive matches on the same field only, regardless of order.
+  // Returns null when the default action field is excluded and actionSelectsHandler is true.
+  function matchActions(request, patterns, actionSelectsHandler = false) {
+    const matches = new Map();
+    const excluded = new Set();
+    for (const pattern of patterns) {
       const isNegation = pattern.startsWith("!");
-      const cleanPattern = isNegation ? pattern.slice(1) : pattern;
+      let cleanPattern = isNegation ? pattern.slice(1) : pattern;
       let name = defaultActionName;
-      let value = null;
-      if (cleanPattern.includes("=")) {
-        const parts = cleanPattern.split("=");
-        name = parts[0];
-        rx = createRegExp(parts[1]);
-      } else if (cleanPattern === "*") {
-        value = String(
-          request.body?.[name] || request.url.searchParams.get(name) || ""
-        );
-        if (value) {
-          matched = value;
-        }
-        continue;
-      } else {
-        rx = createRegExp(cleanPattern);
+      const eqIndex = cleanPattern.indexOf("=");
+      if (eqIndex > 0) {
+        name = cleanPattern.slice(0, eqIndex);
+        cleanPattern = cleanPattern.slice(eqIndex + 1);
       }
-      value = String(
+      const value = String(
         request.body?.[name] || request.url.searchParams.get(name) || ""
       );
-      if (rx) {
-        if (value && rx.test(value)) {
-          if (isNegation) {
-            return false;
-          }
-          if (cleanPattern.includes('=')) {
-            return `${name}=`;
-          }
-          return name === defaultActionName ? value : `${name}=`;
-        }
+      if (!value || (cleanPattern !== "*" && !createRegExp(cleanPattern).test(value))) {
+        continue;
+      }
+      if (isNegation) {
+        excluded.add(name);
+      } else {
+        matches.set(name, name === defaultActionName ? value : `${name}=`);
+      }
+    }
+    if (actionSelectsHandler && excluded.has(defaultActionName)) {
+      return null;
+    }
+    let matched = false;
+    for (const [name, match] of matches) {
+      if (!excluded.has(name)) {
+        matched = match;
       }
     }
     return matched;
   }
 
+  // Returns true when any pattern matches and no negated (`!`) pattern matches.
   function matchPattern(str, patterns) {
     let matched = false;
-    for (let pattern of patterns) {
+    for (const pattern of patterns) {
       const isNegation = pattern.startsWith("!");
       const cleanPattern = isNegation ? pattern.slice(1) : pattern;
-      if (cleanPattern === "*") {
-        matched = true;
-      } else if (createRegExp(cleanPattern).test(str)) {
-        if (isNegation) {
-          return false;
-        }
-        return true;
+      if (cleanPattern !== "*" && !createRegExp(cleanPattern).test(str)) {
+        continue;
       }
+      if (isNegation) {
+        return false;
+      }
+      matched = true;
     }
     return matched;
   }
@@ -363,7 +361,12 @@
         return false;
       }
       const pathMatched = matchPattern(normalizePath(request.url.pathname), paths);
-      const action = matchActions(request, actions);
+      // admin-ajax.php and admin-post.php dispatch the handler by `action`
+      const action = matchActions(request, actions, /\/admin-(ajax|post)\.php$/.test(request.url.pathname));
+      if (action === null) {
+        // Excluded action, the server bypasses verification
+        return false;
+      }
       if (!isLogin && !isRegistration && !isPasswordReset && !isComment && action === false && !pathMatched) {
         return false;
       }
