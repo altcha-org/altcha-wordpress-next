@@ -2,8 +2,8 @@
 Tags: altcha, captcha, recaptcha, hcaptcha, spam, anti-spam, anti-bot
 Author: Altcha.org
 Author URI: https://altcha.org
-Version: 3.7.0
-Stable tag: 3.7.0
+Version: 3.8.0
+Stable tag: 3.8.0
 Requires at least: 5.0
 Requires PHP: 8.1
 Tested up to: 7.0
@@ -47,6 +47,12 @@ Download and install the plugin manually:
 4. Review the settings
 
 == Changelog ==
+
+= 3.8.0 =
+* Fix: Exclusions (`!`) in Paths, Actions, Inject Paths and Block User-Agents only worked when listed before the matching pattern, and `!*` behaved like `*`
+* Fix: Excluded actions on `admin-ajax.php` and `admin-post.php` were still verified when Paths matched, which blocked AJAX logins (e.g. Wordfence Login Security) even with WP Login protection disabled
+* Fix: Settings showed "Changes applied." when saving failed (e.g. expired session); an error is now shown
+* Settings: Clarified that users who can edit posts (Contributors and above) or manage options always bypass verification, and that the Logged-in Users option covers all other users
 
 = 3.7.0 =
 * Fix: The `*` wildcard in Actions also matched requests without an action, so every POST request was intercepted and path exclusions in Paths had no effect
