@@ -31,6 +31,14 @@
       body: data,
       method: 'POST',
     });
+    return parseResponse(resp);
+  }
+
+  // admin-ajax answers failures (logged out, expired nonce, missing capability) with an error status
+  async function parseResponse(resp) {
+    if (!resp.ok) {
+      throw new Error(`ALTCHA request failed with HTTP ${resp.status}`);
+    }
     const json = await resp.json();
     return json.data;
   }
@@ -71,46 +79,19 @@
     },
     getSettings: async () => {
       const resp = await fetch(ajaxurl + '?action=altcha_get_settings&nonce=' + encodeURIComponent(config.nonce));
-      const json = await resp.json();
-      return json.data;
+      return parseResponse(resp);
     },
     setSettings: async (data) => {
-      const body = new FormData();
-      body.append('action', 'altcha_set_settings');
-      body.append('nonce', config.nonce);
       // Base64 avoids ModSecurity false positive (rule 981255) on "! in actions/paths
-      body.append('data_b64', btoa(unescape(encodeURIComponent(JSON.stringify(data)))));
-      const resp = await fetch(ajaxurl, {
-        body,
-        method: 'POST',
+      await callAction('altcha_set_settings', {
+        data_b64: btoa(unescape(encodeURIComponent(JSON.stringify(data)))),
       });
-      return resp.status < 400;
     },
     setLicense: async (license) => {
-      const body = new FormData();
-      body.append('action', 'altcha_set_license');
-      body.append('nonce', config.nonce);
-      if (license) {
-        body.append('license', license);
-      }
-      const resp = await fetch(ajaxurl, {
-        body,
-        method: 'POST',
-      });
-      return resp.status < 400;
+      await callAction('altcha_set_license', license ? { license } : {});
     },
     setUnderAttack: async (level) => {
-      const body = new FormData();
-      body.append('action', 'altcha_set_under_attack');
-      body.append('nonce', config.nonce);
-      if (level) {
-        body.append('under_attack', level);
-      }
-      const resp = await fetch(ajaxurl, {
-        body,
-        method: 'POST',
-      });
-      return resp.status < 400;
+      await callAction('altcha_set_under_attack', level ? { under_attack: level } : {});
     }
   };
 
