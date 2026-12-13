@@ -33,18 +33,20 @@ jobs:
         run: |
           PLUGIN_SLUG="altcha"
           ZIP_NAME="${PLUGIN_SLUG}.zip"
-          zip -r "$ZIP_NAME" . \
-            -x "*.git*" \
-            -x "e2e/*" \
-            -x "node_modules/*" \
-            -x "*.zip" \
-            -x "README.md" \
-            -x "CONTRIBUTING.md" \
-            -x "SECURITY.md" \
-            -x "composer.json" \
-            -x "composer.lock" \
-            -x ".github/*"
-          echo "ZIP_PATH=$(pwd)/$ZIP_NAME" >> $GITHUB_ENV
+          BUILD_DIR="$(mktemp -d)"
+          # Stage into a slug-named folder so the zip extracts to altcha/
+          rsync -a ./ "$BUILD_DIR/$PLUGIN_SLUG/" \
+            --exclude ".git*" \
+            --exclude "/e2e/" \
+            --exclude "/node_modules/" \
+            --exclude "*.zip" \
+            --exclude "/README.md" \
+            --exclude "/CONTRIBUTING.md" \
+            --exclude "/SECURITY.md" \
+            --exclude "/composer.json" \
+            --exclude "/composer.lock"
+          (cd "$BUILD_DIR" && zip -rq "$GITHUB_WORKSPACE/$ZIP_NAME" "$PLUGIN_SLUG")
+          echo "ZIP_PATH=$GITHUB_WORKSPACE/$ZIP_NAME" >> $GITHUB_ENV
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

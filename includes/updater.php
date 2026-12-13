@@ -25,6 +25,7 @@ class AltchaPluginUpdater
 {
   private $username = "altcha-org";
   private $repository = "altcha-wordpress-next";
+  private $release_asset = "altcha.zip";
   private $plugin_file = null;
   private $plugin_slug = null;
   private $authorize_token = null;
@@ -65,7 +66,10 @@ class AltchaPluginUpdater
         $plugin_data = array(
           "new_version" => $new_version,
           "url" => $github_data["html_url"],
-          "package" => "https://codeload.github.com/{$this->username}/{$this->repository}/zip/refs/tags/{$tag}",
+          // Prefer the packaged release asset; fall back to the tag's source archive if it is missing
+          "package" => !empty($github_data["package"])
+            ? $github_data["package"]
+            : "https://codeload.github.com/{$this->username}/{$this->repository}/zip/refs/tags/{$tag}",
         );
 
         if ($this->authorize_token) {
@@ -108,9 +112,17 @@ class AltchaPluginUpdater
     if (!is_array($data) || empty($data["tag_name"])) {
       return false;
     }
+    $package = "";
+    foreach ($data["assets"] ?? array() as $asset) {
+      if (($asset["name"] ?? "") === $this->release_asset && !empty($asset["browser_download_url"])) {
+        $package = $asset["browser_download_url"];
+        break;
+      }
+    }
     $release = array(
       "tag_name" => $data["tag_name"],
       "html_url" => $data["html_url"] ?? "",
+      "package" => $package,
     );
     set_site_transient($this->cache_key, $release, $this->cache_ttl);
     return $release;
