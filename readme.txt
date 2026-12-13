@@ -2,11 +2,11 @@
 Tags: altcha, captcha, recaptcha, hcaptcha, spam, anti-spam, anti-bot
 Author: Altcha.org
 Author URI: https://altcha.org
-Version: 3.8.0
-Stable tag: 3.8.0
+Version: 3.9.0
+Stable tag: 3.9.0
 Requires at least: 5.0
 Requires PHP: 8.1
-Tested up to: 7.0
+Tested up to: 7.2
 License: END-USER LICENSE AGREEMENT (EULA)
 License URI: https://altcha.org/docs/v2/wordpress/eula
 
@@ -41,12 +41,20 @@ To get started, see the [documentation](https://altcha.org/docs/v2/wordpress).
  
 Download and install the plugin manually:
 
-1. Download the `.zip` from the [Releases](https://github.com/altcha-org/altcha-wordpress-next/releases).
-2. Upload `altcha` folder to the `/wp-content/plugins/` directory  
+1. Download `altcha.zip` from the [Releases](https://github.com/altcha-org/altcha-wordpress-next/releases) (not the "Source code" archives).
+2. In WordPress, go to Plugins > Add New > Upload Plugin and upload `altcha.zip`, or extract it so the plugin lives in `/wp-content/plugins/altcha/`.
 3. Activate the plugin through the 'Plugins' menu in WordPress  
 4. Review the settings
 
+Composer / Bedrock: add this repository as a `vcs` repository and require `altcha-org/altcha-wordpress-next`; it installs into the `altcha` plugin folder.
+
 == Changelog ==
+
+= 3.9.0 =
+* Fix: The release `altcha.zip` now extracts into an `altcha` folder, following WordPress plugin conventions [#37]
+* Updates now install from the release `altcha.zip` instead of the GitHub source archive
+* Docs: Clarified installation instructions, including Composer / Bedrock
+* ALTCHA Widget updated to 3.9.0
 
 = 3.8.0 =
 * Fix: Exclusions (`!`) in Paths, Actions, Inject Paths and Block User-Agents only worked when listed before the matching pattern, and `!*` behaved like `*`
