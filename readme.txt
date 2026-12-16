@@ -2,8 +2,8 @@
 Tags: altcha, captcha, recaptcha, hcaptcha, spam, anti-spam, anti-bot
 Author: Altcha.org
 Author URI: https://altcha.org
-Version: 3.9.0
-Stable tag: 3.9.0
+Version: 3.10.0
+Stable tag: 3.10.0
 Requires at least: 5.0
 Requires PHP: 8.1
 Tested up to: 7.2
@@ -49,6 +49,11 @@ Download and install the plugin manually:
 Composer / Bedrock: add this repository as a `vcs` repository and require `altcha-org/altcha-wordpress-next`; it installs into the `altcha` plugin folder.
 
 == Changelog ==
+
+= 3.10.0 =
+* Fix: A malformed verification payload (e.g. a challenge without a nonce) caused a fatal error (HTTP 500) instead of a failed verification; payloads without a challenge ID are now rejected [#38]
+* Fix: Solutions to Argon2id challenges were verified with PBKDF2 instead of Argon2id
+* ALTCHA library updated to 2.5.0
 
 = 3.9.0 =
 * Fix: The release `altcha.zip` now extracts into an `altcha` folder, following WordPress plugin conventions [#37]
