@@ -1175,12 +1175,15 @@ class AltchaPlugin
     $data = null;
     try {
       $data = json_decode(base64_decode($payload), true);
+      if (!is_array($data)) {
+        return null;
+      }
       if (isset($data["salt"])) {
         $salt_url = wp_parse_url($data["salt"]);
         if (isset($salt_url["query"]) && !empty($salt_url["query"])) {
           parse_str($salt_url["query"], $params);
         }
-      } else if (isset($data["challenge"]) && isset($data["challenge"]["parameters"]) && isset($data["challenge"]["parameters"]["data"])) {
+      } else if (isset($data["challenge"]["parameters"]["data"]) && is_array($data["challenge"]["parameters"]["data"])) {
         $challenge_data = $data["challenge"]["parameters"]["data"];
         $params = array_merge($params, array_combine(
           str_replace('.', '_', array_keys($challenge_data)),
@@ -1330,8 +1333,10 @@ class AltchaPlugin
     }
 
     if (isset($data) && isset($data["verificationData"])) {
-      $challenge_id = isset($params["verification_data"]) && isset($params["verification_data"]["id"]) ? $params["verification_data"]["id"] : null;
-      if (!empty($challenge_id) && $this->check_used_challenge($challenge_id) !== true) {
+      $challenge_id = $params["verification_data"]["id"] ?? null;
+      if (!is_string($challenge_id) || $challenge_id === "") {
+        $challenge_id = null;
+      } else if ($this->check_used_challenge($challenge_id) !== true) {
         $mode = $this->get_settings("mode");
         if ($mode === "sentinel") {
           $result = $this->verify_sentinel_signature($data, $params);
@@ -1340,8 +1345,10 @@ class AltchaPlugin
         }
       }
     } else if (isset($data) && isset($data["challenge"]) && is_array($data["challenge"])) {
-      $challenge_id = $data["challenge"]["parameters"]["nonce"];
-      if ($this->check_used_challenge($challenge_id) !== true) {
+      $challenge_id = $data["challenge"]["parameters"]["nonce"] ?? null;
+      if (!is_string($challenge_id) || $challenge_id === "") {
+        $challenge_id = null;
+      } else if ($this->check_used_challenge($challenge_id) !== true) {
         $result = $this->verify_solution_v2($data, $params, $hmac_key);
       }
     }
@@ -1422,8 +1429,8 @@ class AltchaPlugin
       hmacSignatureSecret: $hmac_key,
       hmacKeySignatureSecret: $this->get_hmac_key_secret($hmac_key),
     );
-    $challengeData = $data["challenge"];
-    $solutionData = $data["solution"];
+    $challengeData = $data["challenge"] ?? null;
+    $solutionData = $data["solution"] ?? null;
     if (!is_array($challengeData) || !is_array($solutionData)) {
       return false;
     }
