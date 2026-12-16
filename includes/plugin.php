@@ -29,6 +29,7 @@ use AltchaOrg\Altcha\Challenge;
 use AltchaOrg\Altcha\Payload;
 use AltchaOrg\Altcha\Solution;
 use AltchaOrg\Altcha\Algorithm\Argon2id;
+use AltchaOrg\Altcha\Algorithm\DeriveKeyInterface;
 use AltchaOrg\Altcha\Algorithm\Pbkdf2;
 
 class AltchaPlugin
@@ -344,33 +345,35 @@ class AltchaPlugin
     return apply_filters("altcha_get_challenge_url", $challenge_url);
   }
 
+  public function get_pow_algorithm(): DeriveKeyInterface
+  {
+    return $this->get_settings("powAlgorithm") === "ARGON2ID" ? $this::$argon2id : $this::$pbkdf2;
+  }
+
   public function get_challenge_options(int|null $expires, array $params, string|int|null $complexity): CreateChallengeOptions
   {
-    $algo = $this->get_settings("powAlgorithm");
+    $algorithm = $this->get_pow_algorithm();
     $range = $this->get_complexity($complexity);
     $counter = random_int($range["min"], $range["max"]);
-    $options = null;
-    switch ($algo) {
-      case "ARGON2ID":
-        $memory_cost = min(256, max(8, $this->normalize_memory_cost($this->get_settings("powMemoryCost", 32))));
-        $options = new CreateChallengeOptions(
-          algorithm: $this::$argon2id,
-          cost: 2,
-          counter: $counter,
-          data: $params,
-          expiresAt: time() + $expires,
-          memoryCost: $memory_cost * 1024,
-          parallelism: 1,
-        );
-        break;
-      default:
-        $options = new CreateChallengeOptions(
-          algorithm: $this::$pbkdf2,
-          cost: 5000,
-          counter: $counter,
-          data: $params,
-          expiresAt: time() + $expires,
-        );
+    if ($algorithm instanceof Argon2id) {
+      $memory_cost = min(256, max(8, $this->normalize_memory_cost($this->get_settings("powMemoryCost", 32))));
+      $options = new CreateChallengeOptions(
+        algorithm: $algorithm,
+        cost: 2,
+        counter: $counter,
+        data: $params,
+        expiresAt: time() + $expires,
+        memoryCost: $memory_cost * 1024,
+        parallelism: 1,
+      );
+    } else {
+      $options = new CreateChallengeOptions(
+        algorithm: $algorithm,
+        cost: 5000,
+        counter: $counter,
+        data: $params,
+        expiresAt: time() + $expires,
+      );
     }
     return apply_filters("altcha_get_challenge_options", $options);
   }
@@ -1444,7 +1447,7 @@ class AltchaPlugin
     );
     $payload = new Payload($challenge, $solution);
     $result = $altcha->verifySolution(new VerifySolutionOptions(
-      algorithm: self::$pbkdf2,
+      algorithm: $this->get_pow_algorithm(),
       payload: $payload,
     ));
     return $result->verified;
