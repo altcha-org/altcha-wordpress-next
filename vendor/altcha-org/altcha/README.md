@@ -81,6 +81,8 @@ $result = $altcha->verifySolution(new VerifySolutionOptions(
 ));
 ```
 
+Verification is stateless: a solved payload stays valid until `expiresAt` and can be submitted again. Always set `expiresAt` (the default is no expiry). To accept each challenge only once, store its `signature` (unique per challenge) until it expires and reject repeats. Don't key on the raw payload string: the same solution can be encoded in many ways (JSON formatting, `counter` ± 2³²).
+
 ## API
 
 ### `Altcha`
@@ -143,7 +145,7 @@ Verifies a solution against its challenge.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `algorithm` | `DeriveKeyInterface` | required | Key derivation algorithm |
+| `algorithm` | `DeriveKeyInterface` | required | Key derivation algorithm; must match the challenge's signed `algorithm`, otherwise verification fails with `invalidSolution` |
 | `payload` | `Payload\|string\|array` | required | Challenge + solution pair — a `Payload` object, a raw base64-encoded payload string (as posted by the widget), or a decoded associative array. Throws `InvalidArgumentException` if a string/array can't be parsed into a valid payload. |
 
 #### `VerifySolutionResult`
@@ -212,13 +214,13 @@ Verifies a server signature payload.
 | Property | Type | Description |
 |---|---|---|
 | `verified` | `bool` | Whether the signature is valid, not expired, and solution verified |
-| `expired` | `bool` | Whether the verification data has expired |
+| `expired` | `bool` | Whether the verification data has expired (or has no numeric `expire`) |
 | `invalidSignature` | `bool` | Whether the HMAC signature is invalid |
 | `invalidSolution` | `bool` | Whether the solution was not verified |
 | `time` | `float` | Verification time in seconds |
 | `verificationData` | `?ServerSignatureVerificationData` | Parsed verification data |
 
-Verification data is parsed generically from URL-encoded params with auto-detected types (`bool`, `int`, `float`, `string`, `array` for `fields`/`reasons`). Access values via property or array syntax:
+Verification data is parsed generically from URL-encoded params with auto-detected types (`bool`, `int`, `float`, `string`, `array` for `fields`/`reasons`). Access values via property or array syntax. Verification is stateless; to accept a payload only once, store its `signature` until `expire` and reject repeats.
 
 ```php
 use AltchaOrg\Altcha\ServerSignature;
@@ -249,14 +251,40 @@ $isValid = ServerSignature::verifyFieldsHash(
 
 ### `Sentinel::verify(VerifyServerOptions $options): VerifyServerResult`
 
-Verifies a payload remotely by calling [ALTCHA Sentinel](https://altcha.org)'s `POST /v1/verify/signature` API, instead of verifying the HMAC signature locally. Useful when Sentinel issues and signs challenges directly, so your server doesn't need to hold the HMAC secret at all.
+Verifies a payload remotely by calling [ALTCHA Sentinel](https://altcha.org)'s verify signature API, instead of verifying the HMAC signature locally. Useful when Sentinel issues and signs challenges directly, so your server doesn't need to hold the HMAC secret at all. Both Sentinel v2 (`POST /v2/verify/signature`) and Sentinel v1 (`POST /v1/verify/signature`) are supported; they differ in how the request is authenticated.
+
+#### Sentinel v2
+
+```php
+use AltchaOrg\Altcha\Sentinel;
+use AltchaOrg\Altcha\VerifyServerApiKey;
+use AltchaOrg\Altcha\VerifyServerOptions;
+
+$result = Sentinel::verify(new VerifyServerOptions(
+    payload: $_POST['altcha'], // raw base64 string from POST /v2/verify, or a decoded array
+    url: 'https://sentinel.example.com/v2/verify/signature',
+    apiKey: new VerifyServerApiKey($sentinelApiKeyId, $sentinelApiKeySecret), // restricted or full key
+    timeout: 10.0,
+    retries: 2,
+));
+
+if ($result->verified) {
+    // ...
+}
+```
+
+- `apiKey` is a `restricted` or `full` API key of the account that owns the payload's (public) API key. It is sent as `Authorization: Basic base64(id:secret)`. Sentinel v2 rejects unauthenticated requests to `/v2/verify/signature` (`API_KEY_REQUIRED`).
+- The request body is `{"payload": …}`. `secret` is not sent when `apiKey` is set.
+- Sentinel v2 returns `verificationData` nested (`{"device": {"browser": …}}`). `Sentinel::verify` flattens it to the signed dotted keys (`$result->verificationData['device.browser']`); lists such as `fields` and `reasons` stay arrays.
+
+#### Sentinel v1
 
 ```php
 use AltchaOrg\Altcha\Sentinel;
 use AltchaOrg\Altcha\VerifyServerOptions;
 
 $result = Sentinel::verify(new VerifyServerOptions(
-    payload: $_POST['altcha'], // raw base64 string, or a decoded array
+    payload: $_POST['altcha'], // raw base64 string from POST /v1/verify, or a decoded array
     url: 'https://sentinel.example.com/v1/verify/signature',
     secret: $sentinelApiKeySecret, // optional, checked against the payload's API key
     timeout: 10.0,
@@ -268,21 +296,27 @@ if ($result->verified) {
 }
 ```
 
+- `/v1/verify/signature` takes no credentials. `secret` (the API key secret) is optional and is sent in the request body as `{"payload": …, "secret": …}`; Sentinel answers `WRONG_API_KEY_SECRET` when it is not the payload key's secret.
+- This also applies to the `/v1/verify/signature` alias Sentinel v2 serves with `[server] v1_compat = true`.
+
 #### `VerifyServerOptions`
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `payload` | `string\|array` | required | The payload to verify, as received from the client (raw base64 string or decoded array) |
-| `url` | `string` | required | Full URL of the Sentinel `/v1/verify/signature` endpoint |
-| `secret` | `?string` | `null` | API key secret checked against the payload's API key |
+| `url` | `string` | required | Full URL of the Sentinel endpoint: `/v2/verify/signature` (v2) or `/v1/verify/signature` (v1) |
+| `secret` | `?string` | `null` | Sentinel v1 only: API key secret sent in the body and checked against the payload's API key. Ignored when `apiKey` is set |
 | `httpClient` | `?HttpClientInterface` | `null` | Custom HTTP client. Defaults to a built-in stream-based client requiring no extra extension |
-| `headers` | `array<string, string>` | `[]` | Additional headers to send with the request |
+| `headers` | `array<string, string>` | `[]` | Additional headers to send with the request. Override the `Authorization` header set from `apiKey` |
 | `timeout` | `float` | `10.0` | Per-attempt request timeout in seconds |
 | `retries` | `int` | `0` | Number of retry attempts after the first try |
 | `retryDelay` | `int` | `300` | Base delay in milliseconds between retries |
 | `retryBackoff` | `RetryBackoff` | `RetryBackoff::Exponential` | Backoff strategy (`Fixed` or `Exponential`) applied to `retryDelay` |
+| `apiKey` | `?VerifyServerApiKey` | `null` | Sentinel v2 only: `new VerifyServerApiKey(id, secret)` of a `restricted` or `full` API key, sent as HTTP Basic credentials |
 
-A `4xx`/non-2xx HTTP response and network errors are retried up to `retries` times (with backoff), except HTTP `400`, which is treated as a definitive verification failure and returned immediately.
+#### Errors and retries
+
+`4xx` responses (bad payload, missing or wrong credentials, rate limit) are definitive and returned immediately with `verified: false`. Redirects are not followed by the built-in client (they would forward the `Authorization` header to another host): a `3xx` is returned the same way, with `reason` `HTTP_<status>`. Network errors, `5xx` responses and unparseable bodies are retried up to `retries` times (with backoff). On an error response, `reason` is the `code` of Sentinel's error body (`{"code", "error", "statusCode"}`), e.g. `API_KEY_REQUIRED`; if the body has no `code` (as with Sentinel v1), its `error`; otherwise `HTTP_<status>`.
 
 #### `VerifyServerResult`
 
@@ -290,8 +324,8 @@ A `4xx`/non-2xx HTTP response and network errors are retried up to `retries` tim
 |---|---|---|
 | `verified` | `bool` | Whether the payload was successfully verified |
 | `apiKey` | `?string` | API key associated with the verification |
-| `reason` | `?string` | Reason or error message if verification failed |
-| `verificationData` | `?ServerSignatureVerificationData` | Verification data returned by Sentinel |
+| `reason` | `?string` | Why verification failed: Sentinel's `reason` (e.g. `PAYLOAD_ALREADY_USED`, `INVALID_PAYLOAD`, `API_KEY_NOT_ALLOWED` (v2), `WRONG_API_KEY_SECRET` (v1)), the error code of a `4xx`/`5xx` response, or a network error message |
+| `verificationData` | `?ServerSignatureVerificationData` | Verification data returned by Sentinel, flattened to dotted keys (`device.browser`) |
 
 To use your own HTTP client (e.g. Guzzle, Symfony HttpClient) instead of the built-in stream-based one, implement `AltchaOrg\Altcha\Http\HttpClientInterface` and pass it via `httpClient`:
 

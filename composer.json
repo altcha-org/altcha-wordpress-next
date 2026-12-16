@@ -13,7 +13,7 @@
         }
     ],
     "require": {
-        "altcha-org/altcha": "^2.3"
+        "altcha-org/altcha": "^2.5"
     },
     "extra": {
         "installer-name": "altcha"
